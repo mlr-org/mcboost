@@ -21,7 +21,7 @@ knitr::opts_chunk$set(
 ```
 
 ```{r setup, message = FALSE}
-library(tidyverse)
+library(data.table)
 library(PracTools)
 library(ranger)
 library(neuralnet)
@@ -66,15 +66,16 @@ Before we training an initial model, we preprocess the data:
 categorical <- c("age.grp", "parents", "educ", "inc.grp", "doing.lw",
   "limited", "sex", "hisp", "race")
 
-nhis <- nhis.large %>%
-  mutate_at(categorical, as.factor) %>%
-  mutate_at(categorical, fct_explicit_na) %>%
-  drop_na(notcov) %>%
-  select(all_of(categorical), notcov, svywt, ID)
+nhis <- nhis.large[!is.na(nhis.large$notcov), c(categorical, "notcov", "svywt", "ID")]
+nhis[categorical] <- lapply(nhis[categorical], function(x) {
+  f <- addNA(as.factor(x), ifany = TRUE)
+  levels(f)[is.na(levels(f))] <- "(Missing)"
+  f
+})
 
 nhis$notcov <- factor(ifelse(nhis$notcov == 1, "notcov", "cov"))
 
-nhis_enc <- data.frame(model.matrix(notcov ~ ., data = nhis)[,-1])
+nhis_enc <- data.frame(model.matrix(notcov ~ ., data = nhis)[, -1])
 nhis_enc$notcov <- nhis$notcov
 nhis_enc$sex <- nhis$sex
 nhis_enc$hisp <- nhis$hisp
@@ -93,35 +94,40 @@ To increase the difficulty of the prediction task, we sample from the NHIS data 
 ```{r}
 set.seed(2953)
 
-test <- nhis_enc %>% slice_sample(prop = 0.25, weight_by = inv_wt)
+test_idx <- sample(nrow(nhis_enc), size = floor(0.25 * nrow(nhis_enc)), prob = nhis_enc$inv_wt)
+test <- nhis_enc[test_idx, ]
 
-nontest_g <- nhis_enc %>% anti_join(test, by = "ID")
+nontest_g <- nhis_enc[-test_idx, ]
 
-train_g <- nontest_g %>% slice_sample(prop = 0.75)
+train_idx <- sample(nrow(nontest_g), size = floor(0.75 * nrow(nontest_g)))
+train_g <- nontest_g[train_idx, ]
 
-post <- nontest_g %>% anti_join(train_g, by = "ID") %>% select(-ID, -svywt, -inv_wt, -c(sex:race))
+drop_post <- c("ID", "svywt", "inv_wt", "sex", "hisp", "race")
+subpop_cols <- c("sex2", "hisp2", "hisp3", "hisp4", "race2", "race3")
 
-train <- train_g %>% select(-ID, -svywt, -inv_wt, -c(sex:race), -c(sex2:race3))
+post <- nontest_g[-train_idx, !(names(nontest_g) %in% drop_post)]
+
+train <- train_g[, !(names(train_g) %in% c(drop_post, subpop_cols))]
 ```
 
 As a result, non-hispanic white individuals (`hisp2`) are overrepresented and hispanic individuals are underrepresented in both the training and auditing set, compared to their prevalence in the test set.
 
 ```{r}
-train_g %>% summarise_at(vars(sex2:race3), mean)
+colMeans(train_g[subpop_cols])
 # hispanic individuals
-1 - sum(train_g %>% summarise_at(vars(hisp2:hisp4), mean))
+1 - sum(colMeans(train_g[c("hisp2", "hisp3", "hisp4")]))
 ```
 
 ```{r}
-post %>% summarise_at(vars(sex2:race3), mean)
+colMeans(post[subpop_cols])
 # hispanic individuals
-1 - sum(post %>% summarise_at(vars(hisp2:hisp4), mean))
+1 - sum(colMeans(post[c("hisp2", "hisp3", "hisp4")]))
 ```
 
 ```{r}
-test %>% summarise_at(vars(sex2:race3), mean)
+colMeans(test[subpop_cols])
 # hispanic individuals
-1 - sum(test %>% summarise_at(vars(hisp2:hisp4), mean))
+1 - sum(colMeans(test[c("hisp2", "hisp3", "hisp4")]))
 ```
 
 ## Scenario 1: Improve Subgroup Accuracy
@@ -152,8 +158,8 @@ init_nnet = function(data) {
 To showcase different use cases of MCBoost, we prepare two post-processing data sets based on the auditing set. The first set includes only the predictor variables that were used by the initial models, whereas the second set will allow post-processing based on our demographic subgroups of interest (sex, hispanic ethnicity, race).
 
 ```{r}
-d1 <- select(post, -c(notcov, sex2:race3))
-d2 <- select(post, -notcov)
+d1 <- post[, !(names(post) %in% c("notcov", subpop_cols))]
+d2 <- post[, names(post) != "notcov"]
 l <- 1 - one_hot(post$notcov)
 ```
 
@@ -212,36 +218,30 @@ mean(test$c_nnet_mc_subpop == test$label)
 However, we might be concerned with model performance for smaller subpopulations. In the following, we focus on subgroups defined by 2-way conjunctions of sex, hispanic ethnicity, and race.
 
 ```{r, warning = FALSE}
-test <- test %>%
-  group_by(sex, hisp) %>%
-  mutate(sex_hisp = cur_group_id()) %>%
-  group_by(sex, race) %>%
-  mutate(sex_race = cur_group_id()) %>%
-  group_by(hisp, race) %>%
-  mutate(hisp_race = cur_group_id()) %>%
-  ungroup()
+test_dt <- as.data.table(test)
+test_dt[, sex_hisp := .GRP, by = .(sex, hisp)]
+test_dt[, sex_race := .GRP, by = .(sex, race)]
+test_dt[, hisp_race := .GRP, by = .(hisp, race)]
 
 grouping_vars <- c("sex", "hisp", "race", "sex_hisp", "sex_race", "hisp_race")
 
-eval <- map(grouping_vars, group_by_at, .tbl = test) %>%
-  map(summarise,
-      'accuracy_nnet' = mean(c_nnet == label),
-      'accuracy_nnet_mc_ridge' = mean(c_nnet_mc_ridge == label),
-      'accuracy_nnet_mc_subpop' = mean(c_nnet_mc_subpop == label),
-      'size' = n()) %>%
-  bind_rows()
+eval <- rbindlist(lapply(grouping_vars, function(g) {
+  test_dt[, .(
+    size = .N,
+    accuracy_nnet = mean(c_nnet == label),
+    accuracy_nnet_mc_ridge = mean(c_nnet_mc_ridge == label),
+    accuracy_nnet_mc_subpop = mean(c_nnet_mc_subpop == label)
+  ), by = g][, (g) := NULL]
+}))
 ```
 
 We evaluate classification accuracy on these subpopulations, and order the results according to the size of the selected subgroups (`size`). Subgroup accuracy varies between methods, with MCBoost-Ridge (`nnet_mc_ridge`) and MCBoost-Subpop (`nnet_mc_subpop`) stabilizing subgroup performance when compared to the initial model, respectively.
 
 ```{r}
-eval %>%
-  arrange(desc(size)) %>%
-  select(size, accuracy_nnet:accuracy_nnet_mc_subpop) %>%
-  round(., digits = 3) %>%
-  formattable(., lapply(1:nrow(eval), function(row) {
+eval <- round(eval[order(-size)], digits = 3)
+formattable(eval, lapply(seq_len(nrow(eval)), function(row) {
   area(row, col = 2:4) ~ color_tile("transparent", "lightgreen")
-    }))
+}))
 ```
 
 ## Scenario 2: Improve Subgroup Calibration
@@ -317,23 +317,27 @@ mean(test$c_rf_mc_lasso == test$label)
 However, we might be concerned with calibration in subpopulations. In the following we focus on subgroups defined by 2-way conjunctions of sex, hispanic ethnicity, and race.
 
 ```{r}
-eval <- map(grouping_vars, group_by_at, .tbl = test) %>%
-  map(summarise,
-      'bias_rf' = abs(mean(rf) - mean(label))*100,
-      'bias_rf_mc_ridge' = abs(mean(rf_mc_ridge) - mean(label))*100,
-      'bias_rf_mc_lasso' = abs(mean(rf_mc_lasso) - mean(label))*100,
-      'size' = n()) %>%
-  bind_rows()
+test_dt[, `:=`(
+  rf = test$rf,
+  rf_mc_ridge = test$rf_mc_ridge,
+  rf_mc_lasso = test$rf_mc_lasso
+)]
+
+eval <- rbindlist(lapply(grouping_vars, function(g) {
+  test_dt[, .(
+    size = .N,
+    bias_rf = abs(mean(rf) - mean(label)) * 100,
+    bias_rf_mc_ridge = abs(mean(rf_mc_ridge) - mean(label)) * 100,
+    bias_rf_mc_lasso = abs(mean(rf_mc_lasso) - mean(label)) * 100
+  ), by = g][, (g) := NULL]
+}))
 ```
 
 This evaluation focuses on the difference between the average predicted risk of healthcare non-coverage and the observed proportion of non-coverage in the test data for subgroups. Considering the MCBoost-Ridge (`rf_mc_ridge`) and MCBoost-Lasso (`rf_mc_lasso`) results, post-processing with MCBoost reduces bias for many subpopulations.
 
 ```{r}
-eval %>%
-  arrange(desc(size)) %>%
-  select(size, bias_rf:bias_rf_mc_lasso) %>%
-  round(., digits = 3) %>%
-  formattable(., lapply(1:nrow(eval), function(row) {
+eval <- round(eval[order(-size)], digits = 3)
+formattable(eval, lapply(seq_len(nrow(eval)), function(row) {
   area(row, col = 2:4) ~ color_tile("lightgreen", "transparent")
-    }))
+}))
 ```
