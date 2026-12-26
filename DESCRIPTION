@@ -57,7 +57,6 @@ Suggests:
     curl,
     lgr,
     formattable,
-    tidyverse,
     PracTools,
     mlr3learners,
     mlr3oml,
