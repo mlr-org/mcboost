@@ -4,7 +4,9 @@
   fitted model in every iteration. Predictions can differ from previous versions.
 * Fixed: `predict_probs()` now uses the same update direction as `multicalibrate()`, and `SubpopAuditorFitter`
   updates subpopulations in the correct direction.
-* Fixed: `weight_degree = 2` is now applied in every iteration.
+* Fixed: Low-degree multi-calibration (`weight_degree > 1`) now follows Algorithm 1 in Gopalan et al. (2022):
+  Residuals are audited with all weights up to the given degree in every iteration, and updates are weighted.
+  `weight_degree` can now be larger than 2 (#41).
 * Fixed: `PipeOpMCBoost` now works with learners that have `predict_type = "prob"`.
 * Fixed: `one_hot()` and `$predict_probs()` now work for a single observation.
 * Fixed: Repeated calls to `$multicalibrate()` now start from the initial predictor.

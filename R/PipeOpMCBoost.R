@@ -82,7 +82,7 @@ PipeOpMCBoost = R6Class("PipeOpMCBoost",
         default_model_class = paradox::p_uty(default = ConstantPredictor, tags = "train"),
         init_predictor = paradox::p_uty(default = NULL, tags = "train"),
         iter_sampling = paradox::p_fct(levels = c("none", "bootstrap", "split"), default = "none", tags = "train"),
-        weight_degree = paradox::p_int(lower = 1L, upper = 2L, default = 1L, tags = "train")
+        weight_degree = paradox::p_int(lower = 1L, default = 1L, tags = "train")
       )
       super$initialize(id,
         param_set = param_set, param_vals = param_vals, packages = character(0),

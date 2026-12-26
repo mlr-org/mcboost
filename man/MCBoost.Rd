@@ -25,6 +25,9 @@ https://proceedings.mlr.press/v80/hebert-johnson18a.html.}{}
 Proceedings of the 2019 AAAI/ACM Conference on AI, Ethics, and Society (AIES '19).
 Association for Computing Machinery, New York, NY, USA, 247–254.
 https://dl.acm.org/doi/10.1145/3306618.3314287}{}
+\item{Gopalan et al., 2022. Low-Degree Multicalibration.
+Proceedings of the 35th Conference on Learning Theory, PMLR 178:3193-3234.
+https://proceedings.mlr.press/v178/gopalan22a.html}{}
 }
 }
 \examples{
@@ -92,6 +95,9 @@ Auditor correlation in each iteration.}
 
 \item{\code{iter_signs}}{\code{\link{numeric}} \cr
 Direction (sign of the auditor correlation) of the update in each iteration.}
+
+\item{\code{iter_degrees}}{\code{\link{integer}} \cr
+Degree of the weight used for the update in each iteration, see \code{weight_degree}.}
 
 \item{\code{auditor_effects}}{\code{\link{list}} \cr
 Auditor effect in each iteration.}
@@ -209,7 +215,12 @@ This requires at least \code{max_iter} observations.\cr
 "none" uses the same dataset in each iteration.}
 
 \item{\code{weight_degree}}{\code{\link{integer}} \cr
-Weighting degree for low-degree multi-calibration. Initialized to 1, which applies constant weighting with 1.}
+Degree \code{k} for low-degree multi-calibration as described in Gopalan et al. (2022).
+In each iteration, residuals are audited using the weights \verb{p^0, ..., p^(k-1)}, where \code{p} are the current
+predictions. The update uses the weight with the largest correlation.
+Initialized to 1, which applies constant weighting with 1 (multi-accuracy).
+Weights are applied in addition to buckets. Set \code{num_buckets = 1} and \code{multiplicative = FALSE}
+to obtain the algorithm described in the paper.}
 }
 \if{html}{\out{</div>}}
 }
