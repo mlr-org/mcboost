@@ -25,3 +25,27 @@ test_that("MCBoost multicalibrate with subpops d = 2", {
   expect_list(mc$iter_partitions, types = "ProbRange", len = mc$max_iter)
   expect_numeric(mc$predict_probs(data), lower = 0, upper = 1, len = nrow(data))
 })
+
+test_that("Residuals are weighted in every iteration for d = 2", {
+  skip_on_cran()
+  resids = list()
+  RecordingFitter = R6::R6Class("RecordingFitter", inherit = SubpopAuditorFitter,
+    public = list(
+      fit = function(data, resid, mask) {
+        resids[[length(resids) + 1L]] <<- resid
+        super$fit(data, resid, mask)
+      }
+    )
+  )
+  data = data.table(g = c(1, 1, 1, 0))
+  labels = c(1, 1, 0, 0)
+  mc = MCBoost$new(auditor_fitter = RecordingFitter$new(list("g")), alpha = 0, max_iter = 2L, num_buckets = 1L,
+    multiplicative = FALSE, weight_degree = 2L)
+  mc$multicalibrate(data, labels)
+
+  # Iteration 1: predictions are 0.5
+  expect_equal(resids[[1L]], (0.5 - labels) * 0.5)
+  # Iteration 2: predictions after one update
+  p = mc$predict_probs(data, t = 1L)
+  expect_equal(resids[[2L]], (p - labels) * p)
+})

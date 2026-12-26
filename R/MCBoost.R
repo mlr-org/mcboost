@@ -101,6 +101,10 @@ MCBoost = R6::R6Class("MCBoost",
     #'   Auditor correlation in each iteration.
     iter_corr = list(),
 
+    #' @field iter_signs [`numeric`] \cr
+    #'   Direction (sign of the auditor correlation) of the update in each iteration.
+    iter_signs = numeric(0),
+
     #' @field auditor_effects [`list`] \cr
     #'   Auditor effect in each iteration.
     auditor_effects = list(),
@@ -137,9 +141,9 @@ MCBoost = R6::R6Class("MCBoost",
     #' @param eval_fulldata [`logical`] \cr
     #'   Should the auditor be evaluated on the full data or on the respective bucket for determining
     #'   the stopping criterion? Default `FALSE`, auditor is only evaluated on the bucket.
-    #'   This setting keeps the implementation closer to the Algorithm proposed in the corresponding
+    #'   Set to `TRUE` to stay closer to the algorithm proposed in the corresponding
     #'   multi-accuracy paper (Kim et al., 2019) where auditor effects are computed across the full
-    #'   sample (i.e. eval_fulldata = TRUE).
+    #'   sample.
     #' @param multiplicative [`logical`] \cr
     #'   Specifies the strategy for updating the weights (multiplicative weight vs additive).
     #'   Defaults to `TRUE` (multi-accuracy boosting). Set to `FALSE` for multi-calibration.
@@ -160,10 +164,11 @@ MCBoost = R6::R6Class("MCBoost",
     #' @param iter_sampling [`character`] \cr
     #'   How to sample the validation data for each iteration?
     #'   Can be `bootstrap`, `split` or `none`.\cr
-    #'   "split" splits the data into `max_iter` parts and validates on each sample in each iteration.\cr
+    #'   "split" splits the data into `max_iter` parts and validates on each sample in each iteration.
+    #'   This requires at least `max_iter` observations.\cr
     #'   "bootstrap" uses a new bootstrap sample in each iteration.\cr
     #'   "none" uses the same dataset in each iteration.
-    #' @param weight_degree [`character`] \cr
+    #' @param weight_degree [`integer`] \cr
     #'   Weighting degree for low-degree multi-calibration. Initialized to 1, which applies constant weighting with 1.
     initialize = function(
       max_iter = 5,
@@ -200,12 +205,14 @@ MCBoost = R6::R6Class("MCBoost",
     },
 
     #' @description
-    #' Run multi-calibration.
+    #' Run multi-calibration. Results of a previous call are discarded.
     #' @template params_data_label
     #' @param predictor_args [`any`] \cr
     #'   Arguments passed on to `init_predictor`. Defaults to `NULL`.
+    #'   Can be used to supply pre-computed predictions if the initial model is not available,
+    #'   see the vignette "MCBoost - Basics and Extensions".
     #' @param audit [`logical`] \cr
-    #'   Perform auditing? Initialized to `TRUE`.
+    #'   Perform auditing? Initialized to `FALSE`.
     #' @param ... [`any`] \cr
     #'  Params passed on to other methods.
     #'
@@ -217,6 +224,18 @@ MCBoost = R6::R6Class("MCBoost",
       assert_flag(audit)
 
       labels = private$assert_labels(labels, ...)
+      assert_numeric(labels, len = nrow(data))
+      if (self$iter_sampling == "split" && nrow(data) < self$max_iter) {
+        stop(sprintf("iter_sampling = 'split' requires at least max_iter (%s) observations, but data has %s.", self$max_iter, nrow(data)))
+      }
+
+      # Reset results from previous calls
+      self$iter_models = list()
+      self$iter_partitions = list()
+      self$iter_corr = list()
+      self$iter_signs = numeric(0)
+      self$auditor_effects = list()
+
       pred_probs = private$assert_prob(do.call(self$predictor, discard(list(data, predictor_args), is.null)), data, ...)
       buckets = private$create_buckets(pred_probs)
       # Compute residuals and multiply with weighting for low-degree MC.
@@ -272,9 +291,11 @@ MCBoost = R6::R6Class("MCBoost",
           prob_mask = max_key$in_range_mask(probs)
           self$iter_models = c(self$iter_models, models[[bucket_id]])
           self$iter_partitions = c(self$iter_partitions, max_key)
+          self$iter_signs = c(self$iter_signs, sign(corrs[bucket_id]))
           new_probs = private$update_probs(new_probs, self$iter_models[[length(self$iter_models)]], data, prob_mask, update_sign = sign(corrs[bucket_id]), audit = audit)
           resid = private$compute_residuals(new_probs, labels)
           weighted_preds = private$compute_weighted_preds(new_probs)
+          resid = resid * weighted_preds
         }
       }
       if (!length(self$iter_models)) {
@@ -310,7 +331,7 @@ MCBoost = R6::R6Class("MCBoost",
           probs = private$get_probs(orig_preds, new_preds)
           mask = self$iter_partitions[[i]]$in_range_mask(probs)
           new_preds = private$update_probs(new_preds, self$iter_models[[i]], x,
-            mask = mask, audit = audit, ...)
+            mask = mask, audit = audit, update_sign = self$iter_signs[i], ...)
         }
       }
       return(new_preds)
@@ -333,10 +354,12 @@ MCBoost = R6::R6Class("MCBoost",
     #'   Numeric vector of auditor effects for each row in `x`.
     auditor_effect = function(x, aggregate = TRUE, t = Inf, predictor_args = NULL, ...) {
       assert_flag(aggregate)
-      # Reset the auditor effects after returning
+      # Only collect effects for `x`, restore the stored auditor effects after returning
+      stored_effects = self$auditor_effects
       on.exit({
-        self$auditor_effects = list()
+        self$auditor_effects = stored_effects
       })
+      self$auditor_effects = list()
       self$predict_probs(x, t, predictor_args, audit = TRUE, ...)
       if (aggregate) {
         Reduce("+", self$auditor_effects) / length(self$auditor_effects)

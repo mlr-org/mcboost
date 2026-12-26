@@ -90,6 +90,9 @@ Cumulative list of data partitions for models.}
 \item{\code{iter_corr}}{\code{\link{list}} \cr
 Auditor correlation in each iteration.}
 
+\item{\code{iter_signs}}{\code{\link{numeric}} \cr
+Direction (sign of the auditor correlation) of the update in each iteration.}
+
 \item{\code{auditor_effects}}{\code{\link{list}} \cr
 Auditor effect in each iteration.}
 
@@ -168,9 +171,9 @@ Should buckets be re-done at each iteration? Default \code{FALSE}.}
 \item{\code{eval_fulldata}}{\code{\link{logical}} \cr
 Should the auditor be evaluated on the full data or on the respective bucket for determining
 the stopping criterion? Default \code{FALSE}, auditor is only evaluated on the bucket.
-This setting keeps the implementation closer to the Algorithm proposed in the corresponding
+Set to \code{TRUE} to stay closer to the algorithm proposed in the corresponding
 multi-accuracy paper (Kim et al., 2019) where auditor effects are computed across the full
-sample (i.e. eval_fulldata = TRUE).}
+sample.}
 
 \item{\code{multiplicative}}{\code{\link{logical}} \cr
 Specifies the strategy for updating the weights (multiplicative weight vs additive).
@@ -200,11 +203,12 @@ This requires the \code{\link[mlr3:Learner]{mlr3::Learner}} to be trained.}
 \item{\code{iter_sampling}}{\code{\link{character}} \cr
 How to sample the validation data for each iteration?
 Can be \code{bootstrap}, \code{split} or \code{none}.\cr
-"split" splits the data into \code{max_iter} parts and validates on each sample in each iteration.\cr
+"split" splits the data into \code{max_iter} parts and validates on each sample in each iteration.
+This requires at least \code{max_iter} observations.\cr
 "bootstrap" uses a new bootstrap sample in each iteration.\cr
 "none" uses the same dataset in each iteration.}
 
-\item{\code{weight_degree}}{\code{\link{character}} \cr
+\item{\code{weight_degree}}{\code{\link{integer}} \cr
 Weighting degree for low-degree multi-calibration. Initialized to 1, which applies constant weighting with 1.}
 }
 \if{html}{\out{</div>}}
@@ -214,7 +218,7 @@ Weighting degree for low-degree multi-calibration. Initialized to 1, which appli
 \if{html}{\out{<a id="method-MCBoost-multicalibrate"></a>}}
 \if{latex}{\out{\hypertarget{method-MCBoost-multicalibrate}{}}}
 \subsection{Method \code{multicalibrate()}}{
-Run multi-calibration.
+Run multi-calibration. Results of a previous call are discarded.
 \subsection{Usage}{
 \if{html}{\out{<div class="r">}}\preformatted{MCBoost$multicalibrate(data, labels, predictor_args = NULL, audit = FALSE, ...)}\if{html}{\out{</div>}}
 }
@@ -229,10 +233,12 @@ Features.}
 One-hot encoded labels (of same length as data).}
 
 \item{\code{predictor_args}}{\code{\link{any}} \cr
-Arguments passed on to \code{init_predictor}. Defaults to \code{NULL}.}
+Arguments passed on to \code{init_predictor}. Defaults to \code{NULL}.
+Can be used to supply pre-computed predictions if the initial model is not available,
+see the vignette "MCBoost - Basics and Extensions".}
 
 \item{\code{audit}}{\code{\link{logical}} \cr
-Perform auditing? Initialized to \code{TRUE}.}
+Perform auditing? Initialized to \code{FALSE}.}
 
 \item{\code{...}}{\code{\link{any}} \cr
 Params passed on to other methods.}

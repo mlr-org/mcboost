@@ -96,6 +96,8 @@ Prediction time, in seconds.
 \item \code{max_iter} :: \code{integer}\cr
 A integer specifying the number of multi-calibration rounds. Defaults to 5.
 }
+
+All other parameters are passed on to \code{\link{MCBoost}}, see there for a description.
 }
 
 \section{Fields}{

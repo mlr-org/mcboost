@@ -55,7 +55,7 @@ test_that("SubPopFitter work", {
   rf = SubpopAuditorFitter$new(subpops = pops)
   out = rf$fit(data, label - 0.5)
   expect_list(out)
-  expect_number(out[[1]], lower = 0.2, upper = 0.2)
+  expect_equal(out[[1]], 0.2)
   expect_class(out[[2]], "SubpopPredictor")
 
   pops = list("AGE_NA")
@@ -104,14 +104,14 @@ test_that("SubPopFitter iterates through all columns", {
   rf = SubpopAuditorFitter$new(subpops = pops)
   out = rf$fit(data, label - 0.5)
   expect_list(out)
-  expect_number(out[[1]], lower = 0.2, upper = 0.2)
+  expect_equal(out[[1]], 0.2)
   expect_class(out[[2]], "SubpopPredictor")
 
   pops = rev(list("AGE_21_31", "AGE_11_20"))
   rf = SubpopAuditorFitter$new(subpops = pops)
   out = rf$fit(data, label - 0.5)
   expect_list(out)
-  expect_number(out[[1]], lower = 0.2, upper = 0.2)
+  expect_equal(out[[1]], 0.2)
   expect_class(out[[2]], "SubpopPredictor")
 })
 
@@ -161,4 +161,28 @@ test_that("Bug in SubgroupAuditorFitter #16", {
   sm =  SubgroupModel$new(masks)
   mn = sm$fit(data = data, labels = resid)
   expect_equal(mn[[1]],  mean(masks[[1]] * resid) / mean(masks[[1]]))
+})
+
+test_that("Fitted models are independent of each other", {
+  skip_on_cran()
+  skip_if_not_installed("mlr3learners")
+  for (rf in list(TreeAuditorFitter$new(), RidgeAuditorFitter$new(), CVTreeAuditorFitter$new())) {
+    x = iris[, 1:4]
+    m1 = rf$fit(x, iris$Sepal.Length)[[2]]
+    p1 = as.numeric(m1$predict(x))
+    m2 = rf$fit(x, -iris$Petal.Width)[[2]]
+    expect_equal(as.numeric(m1$predict(x)), p1)
+    expect_false(isTRUE(all.equal(as.numeric(m2$predict(x)), p1)))
+  }
+})
+
+test_that("glmnet auditors work with a single feature", {
+  skip_on_cran()
+  skip_if_not_installed("mlr3learners")
+  x = iris[, 1, drop = FALSE]
+  resid = iris$Sepal.Length / 10 - 0.5
+  for (rf in list(RidgeAuditorFitter$new(), CVRidgeAuditorFitter$new())) {
+    out = rf$fit(x, resid)
+    expect_equal(as.numeric(out[[2]]$predict(x)), resid, tolerance = 0.2)
+  }
 })
