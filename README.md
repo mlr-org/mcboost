@@ -1,7 +1,7 @@
 # mcboost
 
 <!-- badges: start -->
-[![tic](https://github.com/mlr-org/mcboost/workflows/tic/badge.svg?branch=main)](https://github.com/mlr-org/mcboost/actions)
+[![r-cmd-check](https://github.com/mlr-org/mcboost/actions/workflows/r-cmd-check-paradox.yml/badge.svg?branch=main)](https://github.com/mlr-org/mcboost/actions/workflows/r-cmd-check-paradox.yml)
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![CRAN Status](https://www.r-pkg.org/badges/version-ago/mcboost)](https://cran.r-project.org/package=mcboost)
 [![DOI](https://joss.theoj.org/papers/10.21105/joss.03453/status.svg)](https://doi.org/10.21105/joss.03453)
