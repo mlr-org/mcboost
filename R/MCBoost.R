@@ -105,11 +105,11 @@ MCBoost = R6::R6Class("MCBoost",
     iter_corr = list(),
 
     #' @field iter_signs [`numeric`] \cr
-    #'   Direction (sign of the auditor correlation) of the update in each iteration.
+    #'   Sign of the update in each iteration.
     iter_signs = numeric(0),
 
     #' @field iter_degrees [`integer`] \cr
-    #'   Degree of the weight used for the update in each iteration, see `weight_degree`.
+    #'   Weight degree used in each iteration.
     iter_degrees = integer(0),
 
     #' @field auditor_effects [`list`] \cr
@@ -148,9 +148,8 @@ MCBoost = R6::R6Class("MCBoost",
     #' @param eval_fulldata [`logical`] \cr
     #'   Should the auditor be evaluated on the full data or on the respective bucket for determining
     #'   the stopping criterion? Default `FALSE`, auditor is only evaluated on the bucket.
-    #'   Set to `TRUE` to stay closer to the algorithm proposed in the corresponding
-    #'   multi-accuracy paper (Kim et al., 2019) where auditor effects are computed across the full
-    #'   sample.
+    #'   `TRUE` is closer to the multi-accuracy paper (Kim et al., 2019), where auditor effects are
+    #'   computed across the full sample.
     #' @param multiplicative [`logical`] \cr
     #'   Specifies the strategy for updating the weights (multiplicative weight vs additive).
     #'   Defaults to `TRUE` (multi-accuracy boosting). Set to `FALSE` for multi-calibration.
@@ -171,17 +170,13 @@ MCBoost = R6::R6Class("MCBoost",
     #' @param iter_sampling [`character`] \cr
     #'   How to sample the validation data for each iteration?
     #'   Can be `bootstrap`, `split` or `none`.\cr
-    #'   "split" splits the data into `max_iter` parts and validates on each sample in each iteration.
-    #'   This requires at least `max_iter` observations.\cr
+    #'   "split" splits the data into `max_iter` parts and validates on each sample in each iteration.\cr
     #'   "bootstrap" uses a new bootstrap sample in each iteration.\cr
     #'   "none" uses the same dataset in each iteration.
     #' @param weight_degree [`integer`] \cr
-    #'   Degree `k` for low-degree multi-calibration as described in Gopalan et al. (2022).
-    #'   In each iteration, residuals are audited using the weights `p^0, ..., p^(k-1)`, where `p` are the current
-    #'   predictions. The update uses the weight with the largest correlation.
-    #'   Initialized to 1, which applies constant weighting with 1 (multi-accuracy).
-    #'   Weights are applied in addition to buckets. Set `num_buckets = 1` and `multiplicative = FALSE`
-    #'   to obtain the algorithm described in the paper.
+    #'   Degree `k` for low-degree multi-calibration (Gopalan et al., 2022). Residuals are audited with
+    #'   weights `p^0, ..., p^(k-1)` of the current predictions `p`. Initialized to 1 (constant weights).
+    #'   Use `num_buckets = 1` and `multiplicative = FALSE` for the algorithm in the paper.
     initialize = function(
       max_iter = 5,
       alpha = 1e-4,
@@ -221,8 +216,7 @@ MCBoost = R6::R6Class("MCBoost",
     #' @template params_data_label
     #' @param predictor_args [`any`] \cr
     #'   Arguments passed on to `init_predictor`. Defaults to `NULL`.
-    #'   Can be used to supply pre-computed predictions if the initial model is not available,
-    #'   see the vignette "MCBoost - Basics and Extensions".
+    #'   Can be used to supply pre-computed predictions, see the vignette "MCBoost - Basics and Extensions".
     #' @param audit [`logical`] \cr
     #'   Perform auditing? Initialized to `FALSE`.
     #' @param ... [`any`] \cr
@@ -241,7 +235,6 @@ MCBoost = R6::R6Class("MCBoost",
         stop(sprintf("iter_sampling = 'split' requires at least max_iter (%s) observations, but data has %s.", self$max_iter, nrow(data)))
       }
 
-      # Reset results from previous calls
       self$iter_models = list()
       self$iter_partitions = list()
       self$iter_corr = list()
@@ -260,7 +253,7 @@ MCBoost = R6::R6Class("MCBoost",
       }
 
       for (i in seq_len(self$max_iter)) {
-        # One auditor for each combination of bucket and weight degree
+        # One auditor per bucket and weight degree
         corrs = numeric(length(buckets) * self$weight_degree)
         models = vector(mode = "list", length = length(corrs))
 
@@ -276,7 +269,6 @@ MCBoost = R6::R6Class("MCBoost",
         probs = private$get_probs(pred_probs, new_probs)
 
         for (degree in seq_len(self$weight_degree)) {
-          # Multiply residuals with weights for low-degree MC.
           weighted_resid = resid * private$compute_weights(new_probs, degree)
           # Fit on partitions
           for (j in seq_along(buckets)) {
@@ -366,7 +358,7 @@ MCBoost = R6::R6Class("MCBoost",
     #'   Numeric vector of auditor effects for each row in `x`.
     auditor_effect = function(x, aggregate = TRUE, t = Inf, predictor_args = NULL, ...) {
       assert_flag(aggregate)
-      # Only collect effects for `x`, restore the stored auditor effects after returning
+      # Restore the stored auditor effects after returning
       stored_effects = self$auditor_effects
       on.exit({
         self$auditor_effects = stored_effects
@@ -428,7 +420,7 @@ MCBoost = R6::R6Class("MCBoost",
       prediction - labels
     },
 
-    # Weights for low-degree multi-calibration: monomials of degree `degree - 1`.
+    # Weights for low-degree multi-calibration
     compute_weights = function(prediction, degree) {
       prediction^(degree - 1L)
     },

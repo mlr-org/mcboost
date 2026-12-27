@@ -615,10 +615,8 @@ test_data[, .(mcboost = mean(se_mcboost), initial = mean(se_init), .N), by = .(r
 
 ## Example 7: Calibrating pre-computed predictions
 
-Sometimes only the predictions of the initial model are available, but not the model itself.
-In this case, the predictions can be supplied via `predictor_args`.
-They are passed on to the `init_predictor` as a second argument.
-
+If only the predictions of the initial model are available, they can be supplied via `predictor_args`,
+which is passed on to the `init_predictor` as a second argument.
 We simulate `scores` that are too low for a subgroup:
 
 ```{r}
@@ -630,7 +628,7 @@ train = 1:500
 test = 501:1000
 ```
 
-The `init_predictor` simply returns the `scores`:
+The `init_predictor` returns the `scores`:
 
 ```{r}
 mc = MCBoost$new(
@@ -640,13 +638,13 @@ mc = MCBoost$new(
 mc$multicalibrate(data[train, ], labels[train], predictor_args = scores[train])
 ```
 
-During prediction, we supply the scores for the new data:
+For new data, we supply the corresponding scores:
 
 ```{r}
 prs = mc$predict_probs(data[test, ], predictor_args = scores[test])
 ```
 
-We can now compare the bias for each group:
+This reduces the bias in the subgroup:
 
 ```{r}
 bias = data.table(

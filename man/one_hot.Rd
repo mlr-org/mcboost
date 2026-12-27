@@ -12,14 +12,11 @@ Factor to encode.}
 }
 \value{
 \code{\link{numeric}} | \code{\link{matrix}}\cr
-Vector of encoded labels for factors with two levels,
-otherwise a matrix with one column per level.
+Vector for two levels, otherwise a matrix with one column per level.
 }
 \description{
-For factors with two levels, the \emph{first} level is encoded as 1 and the second level as 0.
-This follows \code{mlr3}, where the first level is the positive class by default.
-Note that this also holds for \code{factor(c(0, 1))}, where \code{"0"} is encoded as 1.
-Use \code{1 - one_hot(labels)}, or numeric labels, if the second level should be encoded as 1.
+For two levels, the \emph{first} level is encoded as 1, matching the positive class in \code{mlr3}.
+For \code{factor(c(0, 1))}, this means that \code{"0"} is encoded as 1.
 }
 \examples{
  \dontrun{

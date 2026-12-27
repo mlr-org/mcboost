@@ -43,9 +43,8 @@ test_that("Residuals are audited with all weights in every iteration", {
     multiplicative = FALSE, weight_degree = 3L)
   mc$multicalibrate(data, labels)
 
-  # Iteration 1: predictions are 0.5
+  # Initial predictions are 0.5
   expect_equal(resids[1:3], list(0.5 - labels, (0.5 - labels) * 0.5, (0.5 - labels) * 0.25))
-  # Iteration 2: predictions after one update
   p = mc$predict_probs(data, t = 1L)
   expect_equal(resids[4:6], list(p - labels, (p - labels) * p, (p - labels) * p^2))
 })
@@ -53,17 +52,15 @@ test_that("Residuals are audited with all weights in every iteration", {
 test_that("Updates are weighted", {
   skip_on_cran()
   data = data.table(g = c(1, 1, 1, 1))
-  # Correlation is 0 for degree 1, and mean(p * (p - labels)) = 0.15 for degree 2
   p = c(0.8, 0.8, 0.2, 0.2)
-  labels = c(1, 0, 1, 0) * 0.5 + c(0, 0, 0.25, 0.25)
+  labels = rep(0.5, 4)
   mc = MCBoost$new(init_predictor = function(data) p, subpops = list("g"), alpha = 0, max_iter = 1L,
     num_buckets = 1L, multiplicative = FALSE, weight_degree = 2L)
   mc$multicalibrate(data, labels)
-  corrs = c(mean(p - labels), mean(p * (p - labels)))
-  expect_equal(mc$iter_corr[[1L]], corrs)
-  degree = which.max(abs(corrs))
-  expect_equal(mc$iter_degrees, degree)
-  expect_equal(mc$predict_probs(data), p - corrs[degree] * p^(degree - 1L))
+  # mean(p - labels) and mean(p * (p - labels))
+  expect_equal(mc$iter_corr[[1L]], c(0, 0.09))
+  expect_equal(mc$iter_degrees, 2L)
+  expect_equal(mc$predict_probs(data), p - 0.09 * p)
 })
 
 test_that("Predictions fulfill the definition of low-degree multi-calibration", {
@@ -76,7 +73,7 @@ test_that("Predictions fulfill the definition of low-degree multi-calibration", 
   labels = rbinom(n, 1, 0.5 + 0.4 * (data$x - 0.5))
   alpha = 1e-3
 
-  # E[c(x) * p^j * (y - p)] for all subpopulations and j = 0, ..., k - 1
+  # E[c(x) * p^j * (y - p)] for j = 0, ..., k - 1
   violations = function(p, k) {
     unlist(lapply(c("all", "g"), function(g) {
       map_dbl(seq_len(k) - 1L, function(j) abs(mean(data[[g]] * p^j * (labels - p))))
@@ -92,7 +89,6 @@ test_that("Predictions fulfill the definition of low-degree multi-calibration", 
   expect_true(all(violations(p1, 1L) < alpha))
   expect_gt(max(violations(p1, 2L)), 10 * alpha)
   for (k in 2:3) {
-    # degree k implies all lower degrees
     expect_true(all(violations(calibrate(k), k) < alpha))
   }
 })

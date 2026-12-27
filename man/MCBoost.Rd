@@ -94,10 +94,10 @@ Cumulative list of data partitions for models.}
 Auditor correlation in each iteration.}
 
 \item{\code{iter_signs}}{\code{\link{numeric}} \cr
-Direction (sign of the auditor correlation) of the update in each iteration.}
+Sign of the update in each iteration.}
 
 \item{\code{iter_degrees}}{\code{\link{integer}} \cr
-Degree of the weight used for the update in each iteration, see \code{weight_degree}.}
+Weight degree used in each iteration.}
 
 \item{\code{auditor_effects}}{\code{\link{list}} \cr
 Auditor effect in each iteration.}
@@ -177,9 +177,8 @@ Should buckets be re-done at each iteration? Default \code{FALSE}.}
 \item{\code{eval_fulldata}}{\code{\link{logical}} \cr
 Should the auditor be evaluated on the full data or on the respective bucket for determining
 the stopping criterion? Default \code{FALSE}, auditor is only evaluated on the bucket.
-Set to \code{TRUE} to stay closer to the algorithm proposed in the corresponding
-multi-accuracy paper (Kim et al., 2019) where auditor effects are computed across the full
-sample.}
+\code{TRUE} is closer to the multi-accuracy paper (Kim et al., 2019), where auditor effects are
+computed across the full sample.}
 
 \item{\code{multiplicative}}{\code{\link{logical}} \cr
 Specifies the strategy for updating the weights (multiplicative weight vs additive).
@@ -209,18 +208,14 @@ This requires the \code{\link[mlr3:Learner]{mlr3::Learner}} to be trained.}
 \item{\code{iter_sampling}}{\code{\link{character}} \cr
 How to sample the validation data for each iteration?
 Can be \code{bootstrap}, \code{split} or \code{none}.\cr
-"split" splits the data into \code{max_iter} parts and validates on each sample in each iteration.
-This requires at least \code{max_iter} observations.\cr
+"split" splits the data into \code{max_iter} parts and validates on each sample in each iteration.\cr
 "bootstrap" uses a new bootstrap sample in each iteration.\cr
 "none" uses the same dataset in each iteration.}
 
 \item{\code{weight_degree}}{\code{\link{integer}} \cr
-Degree \code{k} for low-degree multi-calibration as described in Gopalan et al. (2022).
-In each iteration, residuals are audited using the weights \verb{p^0, ..., p^(k-1)}, where \code{p} are the current
-predictions. The update uses the weight with the largest correlation.
-Initialized to 1, which applies constant weighting with 1 (multi-accuracy).
-Weights are applied in addition to buckets. Set \code{num_buckets = 1} and \code{multiplicative = FALSE}
-to obtain the algorithm described in the paper.}
+Degree \code{k} for low-degree multi-calibration (Gopalan et al., 2022). Residuals are audited with
+weights \verb{p^0, ..., p^(k-1)} of the current predictions \code{p}. Initialized to 1 (constant weights).
+Use \code{num_buckets = 1} and \code{multiplicative = FALSE} for the algorithm in the paper.}
 }
 \if{html}{\out{</div>}}
 }
@@ -245,8 +240,7 @@ One-hot encoded labels (of same length as data).}
 
 \item{\code{predictor_args}}{\code{\link{any}} \cr
 Arguments passed on to \code{init_predictor}. Defaults to \code{NULL}.
-Can be used to supply pre-computed predictions if the initial model is not available,
-see the vignette "MCBoost - Basics and Extensions".}
+Can be used to supply pre-computed predictions, see the vignette "MCBoost - Basics and Extensions".}
 
 \item{\code{audit}}{\code{\link{logical}} \cr
 Perform auditing? Initialized to \code{FALSE}.}

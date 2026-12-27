@@ -386,7 +386,6 @@ test_that("Perfect predictors", {
   # expect_true(all(map_lgl(1:3, function(i) all(diff(map_dbl(mc$iter_corr, i)) >= 0))))
 })
 
-# Simulated data where the outcome depends on x1 and the group g
 sim_data = function(n = 300L) {
   set.seed(1)
   data = data.table(x1 = runif(n), x2 = runif(n), g = rep(c(0, 1), length.out = n))
@@ -402,7 +401,7 @@ test_that("predict_probs reproduces the predictions obtained during training", {
   for (fitter in fitters) {
     for (multiplicative in c(TRUE, FALSE)) {
       mc = MCBoost$new(auditor_fitter = fitter, alpha = 0, max_iter = 4L, num_buckets = 1L, multiplicative = multiplicative)
-      # Record residuals in each iteration, predictions during training are resid + labels
+      # Predictions during training are resid + labels
       resids = list()
       auditor = mc$auditor_fitter
       mc$auditor_fitter = list(fit_to_resid = function(data, resid, mask) {
@@ -433,7 +432,7 @@ test_that("multicalibrate improves predictions on the training data", {
 test_that("Subpopulations are updated in the correct direction", {
   skip_on_cran()
   data = data.table(g = rep(c(1, 0), each = 10))
-  # Initial prediction is 0.5: too low for the first, too high for the second set of labels
+  # Initial prediction is 0.5, so predictions have to increase or decrease
   for (n_pos in c(8, 2)) {
     labels = c(rep(c(1, 0), c(n_pos, 10 - n_pos)), rep(c(1, 0), 5))
     for (eval_fulldata in c(TRUE, FALSE)) {
@@ -472,7 +471,6 @@ test_that("auditor_effect is not affected by auditing during training", {
   mc$multicalibrate(s$data, s$labels, audit = TRUE)
   expect_list(mc$auditor_effects, len = 3L)
   expect_equal(mc$auditor_effect(s$data[1:7]), effect)
-  # stored effects are kept
   expect_list(mc$auditor_effects, len = 3L)
 })
 

@@ -32,7 +32,7 @@
 #' * `max_iter` :: `integer`\cr
 #'   A integer specifying the number of multi-calibration rounds. Defaults to 5.
 #'
-#' All other parameters are passed on to [`MCBoost`], see there for a description.
+#' All other parameters are described in [`MCBoost`].
 #'
 #' @section Fields:
 #' Only fields inherited from [`mlr3pipelines::PipeOp`].
@@ -101,7 +101,7 @@ PipeOpMCBoost = R6Class("PipeOpMCBoost",
 
       if (is.null(args$init_predictor)) {
         # Construct an initial predictor from the input model if non is provided.
-        # Labels are encoded as 1 for the first class.
+        # one_hot() encodes the first class as 1.
         prob_suffix = paste0(".prob.", inputs$data$class_names[1L])
         init_predictor = function(data, prediction) {
           # Prob or response prediction

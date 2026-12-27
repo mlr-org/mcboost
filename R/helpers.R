@@ -1,9 +1,7 @@
 #' One-hot encode a factor variable
 #' @description
-#'   For factors with two levels, the *first* level is encoded as 1 and the second level as 0.
-#'   This follows `mlr3`, where the first level is the positive class by default.
-#'   Note that this also holds for `factor(c(0, 1))`, where `"0"` is encoded as 1.
-#'   Use `1 - one_hot(labels)`, or numeric labels, if the second level should be encoded as 1.
+#'   For two levels, the *first* level is encoded as 1, matching the positive class in `mlr3`.
+#'   For `factor(c(0, 1))`, this means that `"0"` is encoded as 1.
 #' @param labels [`factor`]\cr
 #'   Factor to encode.
 #' @examples
@@ -11,8 +9,7 @@
 #'  one_hot(factor(c("a", "b", "a")))
 #'  }
 #' @return [`numeric`] | [`matrix`]\cr
-#'   Vector of encoded labels for factors with two levels,
-#'   otherwise a matrix with one column per level.
+#'   Vector for two levels, otherwise a matrix with one column per level.
 #' @export
 one_hot = function(labels) {
   con = contrasts(labels, contrasts = FALSE)
@@ -55,8 +52,7 @@ xy_to_task = function(x, y) {
   ti$new(id = "tmptsk", backend = x, target = yname)
 }
 
-# glmnet can not be fitted on a single feature.
-# Adds a constant column, which does not affect the fit.
+# glmnet requires at least two features, the constant column does not affect the fit.
 pad_glmnet = function(data, learner) {
   if (ncol(data) == 1L && "glmnet" %in% learner$packages) {
     data = cbind(data, constant_pad = 0)

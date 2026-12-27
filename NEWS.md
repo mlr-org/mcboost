@@ -1,22 +1,18 @@
 # mcboost (development version)
 
-* Fixed: Auditor models are now stored separately for each iteration. `predict_probs()` previously used the last
-  fitted model in every iteration. Predictions can differ from previous versions.
-* Fixed: `predict_probs()` now uses the same update direction as `multicalibrate()`, and `SubpopAuditorFitter`
-  updates subpopulations in the correct direction.
-* Fixed: Low-degree multi-calibration (`weight_degree > 1`) now follows Algorithm 1 in Gopalan et al. (2022):
-  Residuals are audited with all weights up to the given degree in every iteration, and updates are weighted.
-  `weight_degree` can now be larger than 2 (#41).
-* Fixed: `PipeOpMCBoost` now works with learners that have `predict_type = "prob"`.
+* Fixed: `predict_probs()` now uses the auditor model and update direction of each iteration.
+  Predictions can differ from previous versions.
+* Fixed: `SubpopAuditorFitter` now updates subpopulations in the correct direction.
+* Fixed: `weight_degree > 1` now follows Gopalan et al. (2022) and supports degrees larger than 2 (#41).
+* Fixed: `PipeOpMCBoost` now works with `predict_type = "prob"`.
 * Fixed: `one_hot()` and `$predict_probs()` now work for a single observation.
 * Fixed: Repeated calls to `$multicalibrate()` now start from the initial predictor.
-* Fixed: `$auditor_effect()` now returns the correct result after `$multicalibrate(audit = TRUE)`.
+* Fixed: `$auditor_effect()` is now correct after `$multicalibrate(audit = TRUE)`.
 * Fixed: `glmnet`-based auditors now work with a single feature.
-* `$multicalibrate()` now checks the length of `labels`, and that `iter_sampling = "split"` is used with at least
-  `max_iter` observations.
-* `PipeOpMCBoost` now supports the parameters `bucket_strategy`, `eval_fulldata`, `iter_sampling` and `weight_degree`.
+* `$multicalibrate()` now checks the number of labels and, for `iter_sampling = "split"`, of observations.
+* `PipeOpMCBoost` now supports all parameters of `MCBoost`.
 * Documented the encoding used in `one_hot()` (#46).
-* Added an example for calibrating pre-computed predictions to the vignette (#42).
+* Added a vignette example for pre-computed predictions (#42).
 * Removed the `tidyverse` dependency from the vignette (#40).
 * Moved `rmarkdown` to `Suggests` and `paradox` to `Imports`.
 

@@ -74,7 +74,7 @@ test_that("PipeOpMCBoost works for prob and response predictions", {
       gr$train(task)
       prd = gr$predict(task)[[1]]
       expect_is(prd, "PredictionClassif")
-      # Initial predictor has an accuracy > 0.8, flipped labels would lead to an accuracy < 0.2.
+      # Flipped labels would lead to an accuracy < 0.2
       expect_gt(prd$score(msr("classif.acc")), 0.8)
     }
   }

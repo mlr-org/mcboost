@@ -60,7 +60,7 @@ LearnerAuditorFitter = R6::R6Class("LearnerAuditorFitter",
     #' @template params_mask
     #' @template return_fit
     fit = function(data, resid, mask) {
-      # deep clone: the wrapped learner is modified in-place during training
+      # training modifies the wrapped learner in-place
       l = self$learner$clone(deep = TRUE)
       l$fit(data, resid)
       h = l$predict(data)
@@ -167,7 +167,7 @@ SubpopAuditorFitter = R6::R6Class("SubpopAuditorFitter",
           worst_subpop = sfn
         }
       }
-      # The direction of the update is given by the sign of the correlation
+      # the sign of worstCorr is applied in the update
       return(list(worstCorr, SubpopPredictor$new(worst_subpop, abs(worstCorr))))
     }
   )
@@ -284,7 +284,7 @@ CVLearnerAuditorFitter = R6::R6Class("CVLearnerAuditorFitter",
     #' @template params_mask
     #' @template return_fit
     fit = function(data, resid, mask) {
-      # deep clone: the wrapped learner is modified in-place during training
+      # training modifies the wrapped learner in-place
       l = self$learner$clone(deep = TRUE)
       h = l$fit_transform(data, resid)
       corr = mean(h * resid)

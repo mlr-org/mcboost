@@ -97,7 +97,7 @@ Prediction time, in seconds.
 A integer specifying the number of multi-calibration rounds. Defaults to 5.
 }
 
-All other parameters are passed on to \code{\link{MCBoost}}, see there for a description.
+All other parameters are described in \code{\link{MCBoost}}.
 }
 
 \section{Fields}{
