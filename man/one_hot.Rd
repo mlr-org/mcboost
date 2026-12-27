@@ -11,11 +11,12 @@ one_hot(labels)
 Factor to encode.}
 }
 \value{
-\code{\link{integer}}\cr
-Integer vector of encoded labels.
+\code{\link{numeric}} | \code{\link{matrix}}\cr
+Vector for two levels, otherwise a matrix with one column per level.
 }
 \description{
-One-hot encode a factor variable
+For two levels, the \emph{first} level is encoded as 1, matching the positive class in \code{mlr3}.
+For \code{factor(c(0, 1))}, this means that \code{"0"} is encoded as 1.
 }
 \examples{
  \dontrun{

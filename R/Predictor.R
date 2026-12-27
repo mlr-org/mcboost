@@ -90,7 +90,7 @@ LearnerPredictor = R6::R6Class("LearnerPredictor",
     #' Fit the learner.
     #' @template params_data_label
     fit = function(data, labels) {
-      task = xy_to_task(data, labels)
+      task = xy_to_task(pad_glmnet(data, self$learner), labels)
       self$learner$train(task)
     },
     #' @description
@@ -100,7 +100,7 @@ LearnerPredictor = R6::R6Class("LearnerPredictor",
     #' @param ... [`any`] \cr
     #'   Not used, only for compatibility with other methods.
     predict = function(data, ...) {
-      prd = self$learner$predict_newdata(data)
+      prd = self$learner$predict_newdata(pad_glmnet(data, self$learner))
       if (inherits(prd, "PredictionRegr")) {
         return(prd$response)
       } else if (inherits(prd, "PredictionClassif")) {
@@ -268,7 +268,7 @@ CVLearnerPredictor = R6::R6Class("CVLearnerPredictor",
     #' Fit the learner.
     #' @template params_data_label
     fit_transform = function(data, labels) {
-      task = xy_to_task(data, labels)
+      task = xy_to_task(pad_glmnet(data, self$pipeop$learner), labels)
       t = self$pipeop$train(list(task))$output
       return(as.matrix(t$data(cols = t$feature_names)))
     },
@@ -279,7 +279,7 @@ CVLearnerPredictor = R6::R6Class("CVLearnerPredictor",
     #' @param ... [`any`] \cr
     #'   Not used, only for compatibility with other methods.
     predict = function(data, ...) {
-      task = xy_to_task(data, runif(NROW(data)))
+      task = xy_to_task(pad_glmnet(data, self$pipeop$learner), runif(NROW(data)))
       t = self$pipeop$predict(list(task))$output
       return(as.matrix(t$data(cols = t$feature_names)))
     }

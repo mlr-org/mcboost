@@ -32,6 +32,8 @@
 #' * `max_iter` :: `integer`\cr
 #'   A integer specifying the number of multi-calibration rounds. Defaults to 5.
 #'
+#' All other parameters are described in [`MCBoost`].
+#'
 #' @section Fields:
 #' Only fields inherited from [`mlr3pipelines::PipeOp`].
 #'
@@ -71,12 +73,16 @@ PipeOpMCBoost = R6Class("PipeOpMCBoost",
         eta = paradox::p_dbl(lower = 0, upper = 1, default = 1, tags = "train"),
         partition = paradox::p_lgl(tags = "train", default = TRUE),
         num_buckets = paradox::p_int(lower = 1, upper = Inf, default = 2L, tags = "train"),
+        bucket_strategy = paradox::p_fct(levels = "simple", default = "simple", tags = "train"),
         rebucket = paradox::p_lgl(default = FALSE, tags = "train"),
+        eval_fulldata = paradox::p_lgl(default = FALSE, tags = "train"),
         multiplicative = paradox::p_lgl(default = TRUE, tags = "train"),
         auditor_fitter = paradox::p_uty(default = NULL, tags = "train"),
         subpops = paradox::p_uty(default = NULL, tags = "train"),
         default_model_class = paradox::p_uty(default = ConstantPredictor, tags = "train"),
-        init_predictor = paradox::p_uty(default = NULL, tags = "train")
+        init_predictor = paradox::p_uty(default = NULL, tags = "train"),
+        iter_sampling = paradox::p_fct(levels = c("none", "bootstrap", "split"), default = "none", tags = "train"),
+        weight_degree = paradox::p_int(lower = 1L, default = 1L, tags = "train")
       )
       super$initialize(id,
         param_set = param_set, param_vals = param_vals, packages = character(0),
@@ -95,11 +101,13 @@ PipeOpMCBoost = R6Class("PipeOpMCBoost",
 
       if (is.null(args$init_predictor)) {
         # Construct an initial predictor from the input model if non is provided.
+        # one_hot() encodes the first class as 1.
+        prob_suffix = paste0(".prob.", inputs$data$class_names[1L])
         init_predictor = function(data, prediction) {
           # Prob or response prediction
-          if (length(prediction$feature_names) > 1L) {
-            prds = prediction$data(cols = prediction$feature_names)
-            as.matrix(prds)
+          prob_col = prediction$feature_names[endsWith(prediction$feature_names, prob_suffix)]
+          if (length(prob_col) == 1L) {
+            prediction$data(cols = prob_col)[[1L]]
           } else {
             prds = prediction$data(cols = prediction$feature_names)[[1]]
             one_hot(prds)

@@ -38,3 +38,13 @@ test_that("LearnerPredictor - probs", {
   p = prd$predict(iris[,1:4])
   expect_numeric(p, len = 150L, lower = 0, upper = 1)
 })
+
+test_that("one_hot encodes the first level as 1", {
+  expect_equal(one_hot(factor(c("a", "b", "a"))), c(1, 0, 1))
+  expect_equal(one_hot(factor(c(0, 1, 1, 0))), c(1, 0, 0, 1))
+  # single observation
+  expect_identical(one_hot(factor("a", levels = c("a", "b"))), 1)
+  expect_identical(one_hot(factor("b", levels = c("a", "b"))), 0)
+  # more than two levels
+  expect_equal(unname(one_hot(factor(c("a", "c"), levels = c("a", "b", "c")))), rbind(c(1, 0, 0), c(0, 0, 1)))
+})

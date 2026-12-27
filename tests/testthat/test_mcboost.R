@@ -129,32 +129,31 @@ test_that("MCBoost multicalibrate with subpops", {
 })
 
 
-# FIXME Re-enable this test
-# test_that("MCBoost multicalibrate with Subgroups", {
-#   skip_on_can()
-#   skip_on_os("solaris")
-#   # Sonar task
-#   tsk = tsk("sonar")
-#   data = tsk$data(cols = tsk$feature_names)
-#   labels = tsk$data(cols = tsk$target_names)[[1]]
+test_that("MCBoost multicalibrate with Subgroups", {
+  skip_on_cran()
+  skip_on_os("solaris")
+  # Sonar task
+  tsk = tsk("sonar")
+  data = tsk$data(cols = tsk$feature_names)
+  labels = tsk$data(cols = tsk$target_names)[[1]]
 
-#   # Fit  initial model
-#   lp = LearnerPredictor$new(lrn("classif.rpart"))
-#   lp$fit(data, labels)
-#   ll = length(labels)
+  # Fit  initial model
+  lp = LearnerPredictor$new(lrn("classif.rpart"))
+  lp$fit(data, labels)
+  ll = length(labels)
 
-#   masks =  list(
-#     rep(c(1,0), ll/2),
-#     rep(c(1,1,1,0), ll/4)
-#   )
-#   sf = SubgroupAuditorFitter$new(masks)
+  masks = list(
+    rep(c(1, 0), ll / 2),
+    rep(c(1, 1, 1, 0), ll / 4)
+  )
+  sf = SubgroupAuditorFitter$new(masks)
 
-#   mc = MCBoost$new(auditor_fitter = sf, default_model_class = lp, alpha = 0, partition = FALSE)
-#   mc$multicalibrate(data, labels)
-#   expect_list(mc$iter_models, types = "SubgroupModel", len = mc$max_iter)
-#   expect_list(mc$iter_partitions, types = "ProbRange", len = mc$max_iter)
-#   expect_numeric(mc$predict_probs(data), lower = 0, upper = 1, len = nrow(data))
-# })
+  mc = MCBoost$new(auditor_fitter = sf, default_model_class = lp, alpha = 0, num_buckets = 1L)
+  mc$multicalibrate(data, labels)
+  expect_list(mc$iter_models, types = "SubgroupModel", len = mc$max_iter)
+  expect_list(mc$iter_partitions, types = "ProbRange", len = mc$max_iter)
+  expect_numeric(mc$predict_probs(data), lower = 0, upper = 1, len = nrow(data))
+})
 
 test_that("MCBoost various settings", {
   skip_on_cran()
@@ -385,4 +384,123 @@ test_that("Perfect predictors", {
   expect_numeric(mc$predict_probs(data), lower = 0, upper = 1, len = nrow(data))
   # FIXME: Re-enable
   # expect_true(all(map_lgl(1:3, function(i) all(diff(map_dbl(mc$iter_corr, i)) >= 0))))
+})
+
+sim_data = function(n = 300L) {
+  set.seed(1)
+  data = data.table(x1 = runif(n), x2 = runif(n), g = rep(c(0, 1), length.out = n))
+  list(data = data, labels = rbinom(n, 1, plogis(-1 + 2 * data$x1 + 1.5 * data$g)))
+}
+
+test_that("predict_probs reproduces the predictions obtained during training", {
+  skip_on_cran()
+  skip_if_not_installed("mlr3learners")
+  s = sim_data()
+  fitters = list("TreeAuditorFitter", "RidgeAuditorFitter", "CVTreeAuditorFitter", SubpopAuditorFitter$new(list("g")))
+
+  for (fitter in fitters) {
+    for (multiplicative in c(TRUE, FALSE)) {
+      mc = MCBoost$new(auditor_fitter = fitter, alpha = 0, max_iter = 4L, num_buckets = 1L, multiplicative = multiplicative)
+      # Predictions during training are resid + labels
+      resids = list()
+      auditor = mc$auditor_fitter
+      mc$auditor_fitter = list(fit_to_resid = function(data, resid, mask) {
+        resids[[length(resids) + 1L]] <<- resid
+        auditor$fit_to_resid(data, resid, mask)
+      })
+      set.seed(1)
+      mc$multicalibrate(s$data, s$labels)
+      for (i in 2:4) {
+        expect_equal(mc$predict_probs(s$data, t = i - 1L), resids[[i]] + s$labels)
+      }
+    }
+  }
+})
+
+test_that("multicalibrate improves predictions on the training data", {
+  skip_on_cran()
+  skip_if_not_installed("mlr3learners")
+  s = sim_data()
+  mse = function(prds) mean((prds - s$labels)^2)
+  for (fitter in list("TreeAuditorFitter", "RidgeAuditorFitter", SubpopAuditorFitter$new(list("g")))) {
+    mc = MCBoost$new(auditor_fitter = fitter, alpha = 0)
+    mc$multicalibrate(s$data, s$labels)
+    expect_lt(mse(mc$predict_probs(s$data)), mse(0.5) - 0.01)
+  }
+})
+
+test_that("Subpopulations are updated in the correct direction", {
+  skip_on_cran()
+  data = data.table(g = rep(c(1, 0), each = 10))
+  # Initial prediction is 0.5, so predictions have to increase or decrease
+  for (n_pos in c(8, 2)) {
+    labels = c(rep(c(1, 0), c(n_pos, 10 - n_pos)), rep(c(1, 0), 5))
+    for (eval_fulldata in c(TRUE, FALSE)) {
+      mc = MCBoost$new(subpops = list("g"), alpha = 0, max_iter = 20L, num_buckets = 1L, multiplicative = FALSE,
+        eval_fulldata = eval_fulldata)
+      mc$multicalibrate(data, labels)
+      prds = mc$predict_probs(data)
+      expect_equal(prds[1:10], rep(n_pos / 10, 10), tolerance = 1e-3)
+      expect_equal(prds[11:20], rep(0.5, 10))
+    }
+  }
+})
+
+test_that("Repeated calls to multicalibrate start from the initial predictor", {
+  skip_on_cran()
+  s = sim_data()
+  mc = MCBoost$new(auditor_fitter = "TreeAuditorFitter", alpha = 0, max_iter = 3L)
+  mc$multicalibrate(s$data, s$labels)
+  prds = mc$predict_probs(s$data)
+  mc$multicalibrate(s$data, s$labels)
+  expect_list(mc$iter_models, len = 3L)
+  expect_list(mc$iter_partitions, len = 3L)
+  expect_list(mc$iter_corr, len = 3L)
+  expect_numeric(mc$iter_signs, len = 3L)
+  expect_equal(mc$predict_probs(s$data), prds)
+})
+
+test_that("auditor_effect is not affected by auditing during training", {
+  skip_on_cran()
+  s = sim_data()
+  mc = MCBoost$new(auditor_fitter = "TreeAuditorFitter", alpha = 0, max_iter = 3L)
+  mc$multicalibrate(s$data, s$labels)
+  effect = mc$auditor_effect(s$data[1:7])
+  expect_numeric(effect, lower = 0, len = 7L)
+
+  mc$multicalibrate(s$data, s$labels, audit = TRUE)
+  expect_list(mc$auditor_effects, len = 3L)
+  expect_equal(mc$auditor_effect(s$data[1:7]), effect)
+  expect_list(mc$auditor_effects, len = 3L)
+})
+
+test_that("predict_probs works for a single observation", {
+  skip_on_cran()
+  tsk = tsk("sonar")
+  d = tsk$data(cols = tsk$feature_names)
+  l = tsk$data(cols = tsk$target_names)[[1]]
+  init = lrn("classif.rpart", maxdepth = 1L)$train(tsk)
+  mc = MCBoost$new(init_predictor = init, auditor_fitter = "TreeAuditorFitter")
+  mc$multicalibrate(d, l)
+  expect_equal(mc$predict_probs(d[1, ]), mc$predict_probs(d)[1])
+})
+
+test_that("Input checks in multicalibrate", {
+  skip_on_cran()
+  s = sim_data(10L)
+  mc = MCBoost$new(auditor_fitter = "TreeAuditorFitter", iter_sampling = "split", max_iter = 11L)
+  expect_error(mc$multicalibrate(s$data, s$labels), "at least max_iter")
+  mc = MCBoost$new(auditor_fitter = "TreeAuditorFitter")
+  expect_error(mc$multicalibrate(s$data, s$labels[1:5]), "length")
+})
+
+test_that("Pre-computed predictions can be calibrated", {
+  skip_on_cran()
+  s = sim_data()
+  scores = rep(c(0.3, 0.6), 150)
+  mc = MCBoost$new(init_predictor = function(data, scores) scores, auditor_fitter = "TreeAuditorFitter", alpha = 0)
+  mc$multicalibrate(s$data[1:200], s$labels[1:200], predictor_args = scores[1:200])
+  prds = mc$predict_probs(s$data[201:300], predictor_args = scores[201:300])
+  expect_numeric(prds, lower = 0, upper = 1, len = 100L)
+  expect_lt(mean((prds - s$labels[201:300])^2), mean((scores[201:300] - s$labels[201:300])^2))
 })

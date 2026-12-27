@@ -49,8 +49,8 @@ Imports:
     mlr3 (>= 0.10),
     mlr3misc (>= 0.8.0),
     mlr3pipelines (>= 0.3.0),
+    paradox,
     R6 (>= 2.4.1),
-    rmarkdown,
     rpart,
     glmnet
 Suggests:
@@ -61,9 +61,9 @@ Suggests:
     mlr3learners,
     mlr3oml,
     neuralnet,
-    paradox,
     knitr,
     ranger,
+    rmarkdown,
     xgboost,
     covr,
     testthat (>= 3.1.0)

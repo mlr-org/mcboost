@@ -14,7 +14,8 @@ Hebert-Johnson et al., 2018: Multicalibration: Calibration for the ({C}omputatio
 Pfisterer F, Kern C, Dandl S, Sun M, Kim M, Bischl B (2021).
 \dQuote{mcboost: Multi-Calibration Boosting for R.}
 \emph{Journal of Open Source Software}, \bold{6}(64), 3453.
-\doi{10.21105/joss.03453}, \url{https://joss.theoj.org/papers/10.21105/joss.03453}.
+\doi{10.21105/joss.03453}.
+\url{https://joss.theoj.org/papers/10.21105/joss.03453}.
 }
 \seealso{
 Useful links:

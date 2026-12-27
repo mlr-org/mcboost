@@ -60,7 +60,8 @@ LearnerAuditorFitter = R6::R6Class("LearnerAuditorFitter",
     #' @template params_mask
     #' @template return_fit
     fit = function(data, resid, mask) {
-      l = self$learner$clone()
+      # training modifies the wrapped learner in-place
+      l = self$learner$clone(deep = TRUE)
       l$fit(data, resid)
       h = l$predict(data)
       corr = mean(h * resid)
@@ -115,7 +116,7 @@ RidgeAuditorFitter = R6::R6Class("RidgeAuditorFitter",
 #'     "X2" = runif(5)
 #'   )
 #'   label = c(1,0,0,1,1)
-#'   pops = list("AGE_NA", "AGE_0_10", "AGE_11_20", "AGE_21_31", function(x) {x[["X1" > 0.5]]})
+#'   pops = list("AGE_NA", "AGE_0_10", "AGE_11_20", "AGE_21_31", function(x) {x[["X1"]] > 0.5})
 #'   sf = SubpopAuditorFitter$new(subpops = pops)
 #'   sf$fit(data, label - 0.5)
 #' @export
@@ -166,7 +167,8 @@ SubpopAuditorFitter = R6::R6Class("SubpopAuditorFitter",
           worst_subpop = sfn
         }
       }
-      return(list(worstCorr, SubpopPredictor$new(worst_subpop, worstCorr)))
+      # the sign of worstCorr is applied in the update
+      return(list(worstCorr, SubpopPredictor$new(worst_subpop, abs(worstCorr))))
     }
   )
 )
@@ -282,7 +284,8 @@ CVLearnerAuditorFitter = R6::R6Class("CVLearnerAuditorFitter",
     #' @template params_mask
     #' @template return_fit
     fit = function(data, resid, mask) {
-      l = self$learner$clone()
+      # training modifies the wrapped learner in-place
+      l = self$learner$clone(deep = TRUE)
       h = l$fit_transform(data, resid)
       corr = mean(h * resid)
       return(list(corr, l))

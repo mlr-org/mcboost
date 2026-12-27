@@ -1,18 +1,21 @@
 #' One-hot encode a factor variable
+#' @description
+#'   For two levels, the *first* level is encoded as 1, matching the positive class in `mlr3`.
+#'   For `factor(c(0, 1))`, this means that `"0"` is encoded as 1.
 #' @param labels [`factor`]\cr
 #'   Factor to encode.
 #' @examples
 #'  \dontrun{
 #'  one_hot(factor(c("a", "b", "a")))
 #'  }
-#' @return [`integer`]\cr
-#'   Integer vector of encoded labels.
+#' @return [`numeric`] | [`matrix`]\cr
+#'   Vector for two levels, otherwise a matrix with one column per level.
 #' @export
 one_hot = function(labels) {
   con = contrasts(labels, contrasts = FALSE)
-  mat = con[as.integer(labels), ]
+  mat = con[as.integer(labels), , drop = FALSE]
   rownames(mat) = NULL
-  if (ncol(mat) == 2L) mat = mat[, 1L]
+  if (ncol(mat) == 2L) mat = unname(mat[, 1L])
   return(mat)
 }
 
@@ -47,6 +50,14 @@ xy_to_task = function(x, y) {
     ti = mlr3::TaskClassif
   }
   ti$new(id = "tmptsk", backend = x, target = yname)
+}
+
+# glmnet requires at least two features, the constant column does not affect the fit.
+pad_glmnet = function(data, learner) {
+  if (ncol(data) == 1L && "glmnet" %in% learner$packages) {
+    data = cbind(data, constant_pad = 0)
+  }
+  data
 }
 
 #' Create an initial predictor function from a trained mlr3 learner
