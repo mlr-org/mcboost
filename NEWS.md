@@ -1,20 +1,14 @@
 # mcboost (development version)
 
-* Fixed: `predict_probs()` now uses the auditor model and update direction of each iteration.
-  Predictions can differ from previous versions.
-* Fixed: `SubpopAuditorFitter` now updates subpopulations in the correct direction.
+* Fixed: `predict_probs()` now uses the auditor model and update direction of each iteration, and
+  `SubpopAuditorFitter` updates in the correct direction. Predictions can differ from previous versions.
 * Fixed: `weight_degree > 1` now follows Gopalan et al. (2022) and supports degrees larger than 2 (#41).
-* Fixed: `PipeOpMCBoost` now works with `predict_type = "prob"`.
-* Fixed: `one_hot()` and `$predict_probs()` now work for a single observation.
-* Fixed: Repeated calls to `$multicalibrate()` now start from the initial predictor.
-* Fixed: `$auditor_effect()` is now correct after `$multicalibrate(audit = TRUE)`.
-* Fixed: `glmnet`-based auditors now work with a single feature.
+* Fixed: `PipeOpMCBoost` now works with `predict_type = "prob"` and supports all parameters of `MCBoost`.
+* Fixed: `$predict_probs()` now works for a single observation, and `glmnet`-based auditors for a single feature.
+* Fixed: Repeated calls to `$multicalibrate()` now start from the initial predictor, and `$auditor_effect()`
+  is correct after `$multicalibrate(audit = TRUE)`.
 * `$multicalibrate()` now checks the number of labels and, for `iter_sampling = "split"`, of observations.
-* `PipeOpMCBoost` now supports all parameters of `MCBoost`.
-* Documented the encoding used in `one_hot()` (#46).
-* Added a vignette example for pre-computed predictions (#42).
-* Removed the `tidyverse` dependency from the vignette (#40).
-* Moved `rmarkdown` to `Suggests` and `paradox` to `Imports`.
+* Documented the encoding used in `one_hot()` (#46) and how to calibrate pre-computed predictions (#42).
 
 # mcboost 0.4.4
 
